@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Zoom Extension</title>
+<link href="popup.css" rel="stylesheet"/>
+</head>
+<body>
+<div class="popup-container">
+<div class="toggle-container">
+<label class="toggle">
+<input id="zoomToggle" type="checkbox"/>
+<span class="slider"></span>
+<span class="labels" data-off="Zoom Off" data-on="Zoom On"></span>
+</label>
+<label class="toggle">
+<input id="invertToggle" type="checkbox"/>
+<span class="slider"></span>
+<span class="labels" data-off="Invert Off" data-on="Invert On"></span>
+</label>
+</div>
+<div class="slider-container">
+<input id="zoomSlider" max="200" min="100" step="1" type="range" value="100"/>
+<div class="zoom-slider-value">100%</div>
+</div>
+<div class="slider-container">
+<input id="thresholdBrightnessSlider" max="750" min="10" step="10" type="range" value="470"/>
+<div class="thresholdBrightnessSlider-slider-value">470</div>
+</div>
+</div>
+<script src="popup.js"></script>
+</body>
+</html>

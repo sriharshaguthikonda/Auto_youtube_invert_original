@@ -1,0 +1,69 @@
+add inset?!
+
+
+If you're working with a YouTube video and you want to preload and analyze its data, you can use the YouTube Data API to fetch video data. Here's how you can modify your code to preload and analyze a YouTube video:
+
+Use YouTube Data API:
+You'll need to make a request to the YouTube Data API to fetch information about the video, including its videoId. You can use JavaScript's fetch function to make a request. For example:
+
+javascript
+Copy code
+
+
+const videoId = 'YOUR_YOUTUBE_VIDEO_ID';
+const apiKey = 'YOUR_YOUTUBE_API_KEY';
+const apiUrl = `https://www.googleapis.com/youtube/v3/videos?id=${videoId}&key=${apiKey}&part=snippet`;
+
+fetch(apiUrl)
+  .then(response => response.json())
+  .then(data => {
+    const videoUrl = `https://www.youtube.com/watch?v=${videoId}`;
+    preloadVideo.src = videoUrl;
+    preloadVideo.load();
+  })
+  .catch(error => {
+    console.error('Error fetching YouTube video data:', error);
+  });
+Replace 'YOUR_YOUTUBE_VIDEO_ID' with the actual YouTube video ID you want to analyze, and 'YOUR_YOUTUBE_API_KEY' with your YouTube Data API key.
+
+
+
+
+Modify invertVideoBackground Function:
+Modify the invertVideoBackground function to use the preloaded video element (preloadVideo) for capturing frames and analyzing the video data. You can capture frames using the preloadVideo element, similar to how you were doing with the <video> element.
+
+javascript
+Copy code
+
+
+
+
+function invertVideoBackground() {
+  const canvas = document.createElement('canvas');
+  canvas.width = preloadVideo.videoWidth;
+  canvas.height = preloadVideo.videoHeight;
+  const ctx = canvas.getContext('2d');
+  ctx.drawImage(preloadVideo, 0, 0, canvas.width, canvas.height);
+  const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+  // Rest of your code for analyzing imageData and inverting the video background
+}
+
+
+
+
+
+By using the YouTube Data API to fetch the video data and preloading the video using the provided URL, you can analyze the YouTube video frames as per your requirements. Make sure to handle any errors that might occur during the API request or video loading process.
+
+
+
+
+chrome.runtime.onMessage.addListener(function (message, sender, sendResponse) {
+
+if (message.thresholdBrightness !== undefined) {
+  thresholdBrightness = message.thresholdBrightness;
+  zoomVideo(currentZoomPercentage);
+}
+
+
+});
+

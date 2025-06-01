@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <title>Zoom Extension</title>
+    <style>
+    button {
+      margin: 10px;
+    }
+  </style>
+  </head>
+  <body> <button id="toggleZoom">Toggle Zoom</button>
+    <input id="zoomSlider" min="100" max="200" step="1" value="100"
+
+      type="range">
+    <script src="popup.js"></script>
+    
+  </body>
+</html>
