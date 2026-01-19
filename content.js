@@ -102,7 +102,8 @@ function initializeGPU() {
         float totalBrightness = 0.0;
         float sampleStep = 1.0 / u_sampleCount;
         
-        // Sample pixels in a grid pattern
+        // Sample pixels in a grid pattern without loop index comparisons
+        float samples = u_sampleCount * u_sampleCount;
         for(float i = 0.0; i < u_sampleCount; i++) {
           for(float j = 0.0; j < u_sampleCount; j++) {
             vec2 coord = vec2(i / u_sampleCount, j / u_sampleCount);
@@ -112,7 +113,7 @@ function initializeGPU() {
           }
         }
         
-        float avgBrightness = totalBrightness / (u_sampleCount * u_sampleCount);
+        float avgBrightness = totalBrightness / samples;
         gl_FragColor = vec4(avgBrightness, avgBrightness, avgBrightness, 1.0);
       }
     `;
