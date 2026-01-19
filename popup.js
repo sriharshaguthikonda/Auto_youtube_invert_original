@@ -11,9 +11,9 @@ document.addEventListener('DOMContentLoaded', function () {
   const logStatsBtn = document.getElementById('logStats');
   const bufferFillRateEl = document.getElementById('bufferFillRate');
   const hitRateEl = document.getElementById('hitRate');
-  const coarseSamplesEl = document.getElementById('coarseSamples');
-  const fineSamplesEl = document.getElementById('fineSamples');
-  const changePointsEl = document.getElementById('changePoints');
+  const framesBufferedEl = document.getElementById('framesBuffered');
+  const bufferUtilizationEl = document.getElementById('bufferUtilization');
+  const droppedFramesEl = document.getElementById('droppedFrames');
   const avgProcessingEl = document.getElementById('avgProcessing');
   
   // Connection status elements
@@ -138,9 +138,9 @@ document.addEventListener('DOMContentLoaded', function () {
           // Reset stats to show no connection
           bufferFillRateEl.textContent = 'N/A';
           hitRateEl.textContent = 'N/A';
-          coarseSamplesEl.textContent = 'N/A';
-          fineSamplesEl.textContent = 'N/A';
-          changePointsEl.textContent = 'N/A';
+          framesBufferedEl.textContent = 'N/A';
+          bufferUtilizationEl.textContent = 'N/A';
+          droppedFramesEl.textContent = 'N/A';
           avgProcessingEl.textContent = 'N/A';
           return;
         }
@@ -152,9 +152,9 @@ document.addEventListener('DOMContentLoaded', function () {
           
           bufferFillRateEl.textContent = `${response.bufferFillRate.toFixed(1)}%`;
           hitRateEl.textContent = `${hitRate.toFixed(1)}%`;
-          coarseSamplesEl.textContent = stats.adaptiveSamplingStats?.coarseSamples || 0;
-          fineSamplesEl.textContent = stats.adaptiveSamplingStats?.fineSamples || 0;
-          changePointsEl.textContent = stats.adaptiveSamplingStats?.changePointsDetected || 0;
+          framesBufferedEl.textContent = stats.bufferStats?.framesBuffered || 0;
+          bufferUtilizationEl.textContent = `${((stats.bufferStats?.bufferUtilization || 0) * 100).toFixed(1)}%`;
+          droppedFramesEl.textContent = stats.bufferStats?.droppedFrames || 0;
           avgProcessingEl.textContent = `${stats.averageProcessingTime.toFixed(2)}ms`;
         } else {
           updateConnectionStatus(false, 'No response');
