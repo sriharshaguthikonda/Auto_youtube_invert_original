@@ -42,16 +42,16 @@ function sleep(ms) {
 function initializePreprocessing() {
   if (!video) return;
   
-  // Create preprocessing canvas
+  // Create preprocessing canvas with willReadFrequently optimization
   preprocessingCanvas = document.createElement('canvas');
   preprocessingCanvas.width = video.videoWidth;
   preprocessingCanvas.height = video.videoHeight;
-  preprocessingCtx = preprocessingCanvas.getContext('2d');
+  preprocessingCtx = preprocessingCanvas.getContext('2d', { willReadFrequently: true });
   
   // Initialize frame buffer
   frameBuffer = new Array(Math.ceil(bufferFrameCount)).fill(null);
   
-  console.log('Preprocessing system initialized');
+  console.log('Preprocessing system initialized with willReadFrequently optimization');
 }
 
 function preprocessFrames() {
@@ -314,7 +314,7 @@ function invertVideoBackground() {
       const canvas = document.createElement('canvas');
       canvas.width = video.videoWidth;
       canvas.height = video.videoHeight;
-      const ctx = canvas.getContext('2d');
+      const ctx = canvas.getContext('2d', { willReadFrequently: true });
       ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
       const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
       const data = imageData.data;
