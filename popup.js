@@ -12,8 +12,9 @@ document.addEventListener('DOMContentLoaded', function () {
   const bufferFillRateEl = document.getElementById('bufferFillRate');
   const hitRateEl = document.getElementById('hitRate');
   const framesBufferedEl = document.getElementById('framesBuffered');
-  const bufferUtilizationEl = document.getElementById('bufferUtilization');
-  const droppedFramesEl = document.getElementById('droppedFrames');
+  const gpuStatusEl = document.getElementById('gpuStatus');
+  const gpuFramesEl = document.getElementById('gpuFrames');
+  const gpuTimeEl = document.getElementById('gpuTime');
   const avgProcessingEl = document.getElementById('avgProcessing');
   
   // Connection status elements
@@ -139,8 +140,9 @@ document.addEventListener('DOMContentLoaded', function () {
           bufferFillRateEl.textContent = 'N/A';
           hitRateEl.textContent = 'N/A';
           framesBufferedEl.textContent = 'N/A';
-          bufferUtilizationEl.textContent = 'N/A';
-          droppedFramesEl.textContent = 'N/A';
+          gpuStatusEl.textContent = 'N/A';
+          gpuFramesEl.textContent = 'N/A';
+          gpuTimeEl.textContent = 'N/A';
           avgProcessingEl.textContent = 'N/A';
           return;
         }
@@ -153,8 +155,9 @@ document.addEventListener('DOMContentLoaded', function () {
           bufferFillRateEl.textContent = `${response.bufferFillRate.toFixed(1)}%`;
           hitRateEl.textContent = `${hitRate.toFixed(1)}%`;
           framesBufferedEl.textContent = stats.bufferStats?.framesBuffered || 0;
-          bufferUtilizationEl.textContent = `${((stats.bufferStats?.bufferUtilization || 0) * 100).toFixed(1)}%`;
-          droppedFramesEl.textContent = stats.bufferStats?.droppedFrames || 0;
+          gpuStatusEl.textContent = stats.gpuStats?.gpuEnabled ? 'Active' : 'CPU Only';
+          gpuFramesEl.textContent = stats.gpuStats?.gpuFrameCount || 0;
+          gpuTimeEl.textContent = `${(stats.gpuStats?.gpuProcessingTime || 0).toFixed(2)}ms`;
           avgProcessingEl.textContent = `${stats.averageProcessingTime.toFixed(2)}ms`;
         } else {
           updateConnectionStatus(false, 'No response');

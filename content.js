@@ -31,6 +31,14 @@ let bufferWriteIndex = 0;
 let bufferReadIndex = 0;
 let isBuffering = false;
 
+// GPU acceleration variables
+let gpuCanvas = null;
+let gpuContext = null;
+let gpuProgram = null;
+let gpuTexture = null;
+let gpuFrameBuffer = null;
+let gpuSupported = false;
+
 // Performance monitoring variables
 let performanceStats = {
   framesProcessed: 0,
@@ -43,12 +51,146 @@ let performanceStats = {
     framesBuffered: 0,
     bufferUtilization: 0,
     droppedFrames: 0
+  },
+  gpuStats: {
+    gpuEnabled: false,
+    gpuProcessingTime: 0,
+    gpuFrameCount: 0
   }
 };
 
 
 function sleep(ms) {
   return new Promise(resolve => setTimeout(resolve, ms));
+}
+
+function initializeGPU() {
+  try {
+    // Create GPU canvas
+    gpuCanvas = document.createElement('canvas');
+    gpuCanvas.width = 320; // Smaller size for GPU processing
+    gpuCanvas.height = 240;
+    
+    // Try to get WebGL context
+    gpuContext = gpuCanvas.getContext('webgl') || gpuCanvas.getContext('experimental-webgl');
+    
+    if (!gpuContext) {
+      console.log('WebGL not supported, falling back to CPU');
+      return false;
+    }
+    
+    // Vertex shader (simple pass-through)
+    const vertexShaderSource = `
+      attribute vec2 a_position;
+      attribute vec2 a_texCoord;
+      varying vec2 v_texCoord;
+      void main() {
+        gl_Position = vec4(a_position, 0.0, 1.0);
+        v_texCoord = a_texCoord;
+      }
+    `;
+    
+    // Fragment shader for brightness calculation
+    const fragmentShaderSource = `
+      precision mediump float;
+      varying vec2 v_texCoord;
+      uniform sampler2D u_image;
+      uniform vec2 u_resolution;
+      uniform float u_sampleCount;
+      
+      void main() {
+        float totalBrightness = 0.0;
+        float sampleStep = 1.0 / u_sampleCount;
+        
+        // Sample pixels in a grid pattern
+        for(float i = 0.0; i < u_sampleCount; i++) {
+          for(float j = 0.0; j < u_sampleCount; j++) {
+            vec2 coord = vec2(i / u_sampleCount, j / u_sampleCount);
+            vec4 color = texture2D(u_image, coord);
+            float brightness = dot(color.rgb, vec3(0.299, 0.587, 0.114));
+            totalBrightness += brightness;
+          }
+        }
+        
+        float avgBrightness = totalBrightness / (u_sampleCount * u_sampleCount);
+        gl_FragColor = vec4(avgBrightness, avgBrightness, avgBrightness, 1.0);
+      }
+    `;
+    
+    // Create and compile shaders
+    const vertexShader = createShader(gpuContext, gpuContext.VERTEX_SHADER, vertexShaderSource);
+    const fragmentShader = createShader(gpuContext, gpuContext.FRAGMENT_SHADER, fragmentShaderSource);
+    
+    if (!vertexShader || !fragmentShader) {
+      console.log('Shader compilation failed, falling back to CPU');
+      return false;
+    }
+    
+    // Create program
+    gpuProgram = gpuContext.createProgram();
+    gpuContext.attachShader(gpuProgram, vertexShader);
+    gpuContext.attachShader(gpuProgram, fragmentShader);
+    gpuContext.linkProgram(gpuProgram);
+    
+    if (!gpuContext.getProgramParameter(gpuProgram, gpuContext.LINK_STATUS)) {
+      console.log('Program linking failed, falling back to CPU');
+      return false;
+    }
+    
+    // Set up geometry (full-screen quad)
+    const positions = new Float32Array([
+      -1, -1,  1, -1,  -1, 1,
+      -1, 1,   1, -1,   1, 1
+    ]);
+    
+    const texCoords = new Float32Array([
+      0, 1,  1, 1,  0, 0,
+      0, 0,  1, 1,  1, 0
+    ]);
+    
+    // Create buffers
+    const positionBuffer = gpuContext.createBuffer();
+    gpuContext.bindBuffer(gpuContext.ARRAY_BUFFER, positionBuffer);
+    gpuContext.bufferData(gpuContext.ARRAY_BUFFER, positions, gpuContext.STATIC_DRAW);
+    
+    const texCoordBuffer = gpuContext.createBuffer();
+    gpuContext.bindBuffer(gpuContext.ARRAY_BUFFER, texCoordBuffer);
+    gpuContext.bufferData(gpuContext.ARRAY_BUFFER, texCoords, gpuContext.STATIC_DRAW);
+    
+    // Create texture
+    gpuTexture = gpuContext.createTexture();
+    gpuContext.bindTexture(gpuContext.TEXTURE_2D, gpuTexture);
+    gpuContext.texParameteri(gpuContext.TEXTURE_2D, gpuContext.TEXTURE_WRAP_S, gpuContext.CLAMP_TO_EDGE);
+    gpuContext.texParameteri(gpuContext.TEXTURE_2D, gpuContext.TEXTURE_WRAP_T, gpuContext.CLAMP_TO_EDGE);
+    gpuContext.texParameteri(gpuContext.TEXTURE_2D, gpuContext.TEXTURE_MIN_FILTER, gpuContext.LINEAR);
+    gpuContext.texParameteri(gpuContext.TEXTURE_2D, gpuContext.TEXTURE_MAG_FILTER, gpuContext.LINEAR);
+    
+    // Create framebuffer for reading back
+    gpuFrameBuffer = gpuContext.createFramebuffer();
+    
+    gpuSupported = true;
+    performanceStats.gpuStats.gpuEnabled = true;
+    console.log('GPU acceleration initialized successfully');
+    return true;
+    
+  } catch (error) {
+    console.log('GPU initialization failed:', error);
+    return false;
+  }
+}
+
+function createShader(gl, type, source) {
+  const shader = gl.createShader(type);
+  gl.shaderSource(shader, source);
+  gl.compileShader(shader);
+  
+  if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
+    console.error('Shader compilation error:', gl.getShaderInfoLog(shader));
+    gl.deleteShader(shader);
+    return null;
+  }
+  
+  return shader;
 }
 
 function initializePreprocessing() {
@@ -66,24 +208,36 @@ function initializePreprocessing() {
   bufferReadIndex = 0;
   isBuffering = true;
   
-  console.log('Buffer-based preprocessing system initialized');
+  // Initialize GPU acceleration
+  initializeGPU();
+  
+  console.log('Buffer-based preprocessing system initialized with GPU acceleration');
 }
 
 function captureCurrentFrame() {
   if (!video || !preprocessingCanvas || video.paused || video.ended) return null;
   
   try {
-    // Capture current frame WITHOUT seeking - just use what's naturally playing
-    preprocessingCtx.drawImage(video, 0, 0, preprocessingCanvas.width, preprocessingCanvas.height);
-    const imageData = preprocessingCtx.getImageData(0, 0, preprocessingCanvas.width, preprocessingCanvas.height);
-    const brightness = calculateFrameBrightness(imageData);
     const currentTime = video.currentTime;
+    let brightness;
+    
+    // Try GPU acceleration first
+    const gpuBrightness = calculateBrightnessGPU(video);
+    if (gpuBrightness !== null) {
+      brightness = gpuBrightness;
+    } else {
+      // Fall back to CPU processing
+      preprocessingCtx.drawImage(video, 0, 0, preprocessingCanvas.width, preprocessingCanvas.height);
+      const imageData = preprocessingCtx.getImageData(0, 0, preprocessingCanvas.width, preprocessingCanvas.height);
+      brightness = calculateFrameBrightness(imageData);
+    }
     
     return {
       timestamp: currentTime,
       brightness: brightness,
       shouldInvert: brightness > thresholdBrightness,
-      processedAt: Date.now()
+      processedAt: Date.now(),
+      processedWithGPU: gpuBrightness !== null
     };
   } catch (error) {
     console.error('Error capturing frame:', error);
@@ -193,6 +347,79 @@ function calculateFrameBrightness(imageData) {
   b = Math.round(b / sampleSize);
   
   return Math.round(r + g + b);
+}
+
+function calculateBrightnessGPU(videoElement) {
+  if (!gpuSupported || !gpuContext || !gpuProgram) {
+    return null; // Fall back to CPU
+  }
+  
+  try {
+    const startTime = performance.now();
+    
+    // Use GPU canvas for processing
+    const gpuCtx = gpuCanvas.getContext('2d');
+    gpuCtx.drawImage(videoElement, 0, 0, gpuCanvas.width, gpuCanvas.height);
+    
+    // Set up WebGL rendering
+    gpuContext.useProgram(gpuProgram);
+    
+    // Bind texture with video frame
+    gpuContext.bindTexture(gpuContext.TEXTURE_2D, gpuTexture);
+    gpuContext.texImage2D(gpuContext.TEXTURE_2D, 0, gpuContext.RGBA, gpuContext.RGBA, gpuContext.UNSIGNED_BYTE, gpuCanvas);
+    
+    // Set uniforms
+    const resolutionLocation = gpuContext.getUniformLocation(gpuProgram, 'u_resolution');
+    const sampleCountLocation = gpuContext.getUniformLocation(gpuProgram, 'u_sampleCount');
+    gpuContext.uniform2f(resolutionLocation, gpuCanvas.width, gpuCanvas.height);
+    gpuContext.uniform1f(sampleCountLocation, Math.sqrt(pixelsToSample)); // Grid sampling
+    
+    // Set up attributes
+    const positionLocation = gpuContext.getAttribLocation(gpuProgram, 'a_position');
+    const texCoordLocation = gpuContext.getAttribLocation(gpuProgram, 'a_texCoord');
+    
+    gpuContext.bindBuffer(gpuContext.ARRAY_BUFFER, gpuContext.createBuffer());
+    gpuContext.bufferData(gpuContext.ARRAY_BUFFER, new Float32Array([
+      -1, -1,  1, -1,  -1, 1,
+      -1, 1,   1, -1,   1, 1
+    ]), gpuContext.STATIC_DRAW);
+    gpuContext.enableVertexAttribArray(positionLocation);
+    gpuContext.vertexAttribPointer(positionLocation, 2, gpuContext.FLOAT, false, 0, 0);
+    
+    gpuContext.bindBuffer(gpuContext.ARRAY_BUFFER, gpuContext.createBuffer());
+    gpuContext.bufferData(gpuContext.ARRAY_BUFFER, new Float32Array([
+      0, 1,  1, 1,  0, 0,
+      0, 0,  1, 1,  1, 0
+    ]), gpuContext.STATIC_DRAW);
+    gpuContext.enableVertexAttribArray(texCoordLocation);
+    gpuContext.vertexAttribPointer(texCoordLocation, 2, gpuContext.FLOAT, false, 0, 0);
+    
+    // Render to framebuffer
+    gpuContext.bindFramebuffer(gpuContext.FRAMEBUFFER, gpuFrameBuffer);
+    gpuContext.framebufferTexture2D(gpuContext.FRAMEBUFFER, gpuContext.COLOR_ATTACHMENT0, gpuContext.TEXTURE_2D, gpuTexture, 0);
+    
+    gpuContext.viewport(0, 0, 1, 1); // Small viewport for performance
+    gpuContext.clear(gpuContext.COLOR_BUFFER_BIT);
+    gpuContext.drawArrays(gpuContext.TRIANGLES, 0, 6);
+    
+    // Read back the result (single pixel with average brightness)
+    const pixels = new Uint8Array(4);
+    gpuContext.readPixels(0, 0, 1, 1, gpuContext.RGBA, gpuContext.UNSIGNED_BYTE, pixels);
+    
+    const brightness = Math.round(pixels[0] * 3); // Convert back to RGB scale
+    
+    // Update GPU stats
+    const processingTime = performance.now() - startTime;
+    performanceStats.gpuStats.gpuProcessingTime = 
+      (performanceStats.gpuStats.gpuProcessingTime + processingTime) / 2;
+    performanceStats.gpuStats.gpuFrameCount++;
+    
+    return brightness;
+    
+  } catch (error) {
+    console.error('GPU processing error:', error);
+    return null; // Fall back to CPU
+  }
 }
 
 function applyInversionFromBuffer() {
