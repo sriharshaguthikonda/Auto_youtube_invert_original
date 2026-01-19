@@ -18,7 +18,7 @@ let preprocessingCanvas = null;
 let preprocessingCtx = null;
 let preprocessingInterval = null;
 let currentVideoTime = 0;
-let bufferDuration = 5000; // 5 seconds buffer
+let bufferDuration = 1000; // 5 seconds buffer
 let frameRate = 30; // Assumed frame rate
 let bufferFrameCount = (bufferDuration / 1000) * frameRate;
 let animationFrameId = null;
@@ -416,48 +416,36 @@ function invertVideoBackground() {
   }
 
   if (video.videoWidth > 200 && !video.paused && isVideoInverted === true) {
-    // Try to use adaptive preprocessing system first
-    if (frameBuffer.length > 0) {
-      applyInversionFromBuffer();
-    } else {
-      // Initialize preprocessing system if not already done
-      if (!preprocessingCanvas) {
-        initializePreprocessing();
-        // Start preprocessing in background
-        startAdaptivePreprocessing();
-      }
-      
-      // Fallback to direct method while preprocessing builds buffer
-      const canvas = document.createElement('canvas');
-      canvas.width = video.videoWidth;
-      canvas.height = video.videoHeight;
-      const ctx = canvas.getContext('2d', { willReadFrequently: true });
-      ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-      const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-      const data = imageData.data;
-      let r = 0;
-      let g = 0;
-      let b = 0;
-    
-      const pixels = data.length / 4;
-      const sampledPixelIndices = new Set();
-      while (sampledPixelIndices.size < pixelsToSample) {
-          sampledPixelIndices.add(Math.floor(Math.random() * pixels));
-      }
-      for (const index of sampledPixelIndices) {
-          const pixelIndex = index * 4;
-          r += data[pixelIndex];
-          g += data[pixelIndex + 1];
-          b += data[pixelIndex + 2];
-      }
-      r = Math.round(r / pixelsToSample);
-      g = Math.round(g / pixelsToSample);
-      b = Math.round(b / pixelsToSample);
-
-      const brightness = Math.round((r + g + b));
-      video.style.filter = `invert(${brightness > thresholdBrightness ? '100%' : '0%'})`;
-      loopInterval = calculateloopInterval(brightness);
+    // Use simple real-time processing - NO SEEKING to avoid stuttering
+    const canvas = document.createElement('canvas');
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+    const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    const data = imageData.data;
+    let r = 0;
+    let g = 0;
+    let b = 0;
+  
+    const pixels = data.length / 4;
+    const sampledPixelIndices = new Set();
+    while (sampledPixelIndices.size < pixelsToSample) {
+        sampledPixelIndices.add(Math.floor(Math.random() * pixels));
     }
+    for (const index of sampledPixelIndices) {
+        const pixelIndex = index * 4;
+        r += data[pixelIndex];
+        g += data[pixelIndex + 1];
+        b += data[pixelIndex + 2];
+    }
+    r = Math.round(r / pixelsToSample);
+    g = Math.round(g / pixelsToSample);
+    b = Math.round(b / pixelsToSample);
+
+    const brightness = Math.round((r + g + b));
+    video.style.filter = `invert(${brightness > thresholdBrightness ? '100%' : '0%'})`;
+    loopInterval = calculateloopInterval(brightness);
   }
 
   else if (isVideoInverted === false && video.style.filter == 'invert(100%)') {
