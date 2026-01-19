@@ -1,7 +1,7 @@
 body {
-    width: 180px;
-    height: 80%;
-    
+    width: 250px;
+    height: auto;
+    padding: 10px;
 }
 
 .popup-container {
@@ -10,8 +10,6 @@ body {
     align-items: center;
     justify-content: center;
     height: 100%;
-    
-
 }
 
 
@@ -167,46 +165,105 @@ body {
 
 .xs_indent_para
 {
-padding-left: 10pt;
-text-indent: 0pt;
-line-height: 100%
-text-align: left;
+    padding-left: 10pt;
+    text-indent: 0pt;
+    line-height: 100%;
+    text-align: left;
 }
-
 
 .s_indent_para
 {
-padding-left: 16pt;
-text-indent: 0pt;
-line-height: 100%
-text-align: left;
+    padding-left: 16pt;
+    text-indent: 0pt;
+    line-height: 100%;
+    text-align: left;
 }
-
 
 .regular_para
 {
-padding-left: 28pt;
-text-indent: 0pt;
-line-height: 100%
-text-align: left;
+    padding-left: 28pt;
+    text-indent: 0pt;
+    line-height: 100%;
+    text-align: left;
 }
-
 
 .l_indent_para
 {
-padding-left: 37pt;
-text-indent: 0pt;
-line-height: 100%
-text-align: left;
+    padding-left: 37pt;
+    text-indent: 0pt;
+    line-height: 100%;
+    text-align: left;
 }
-
 
 .xxxxl_indent_para
 {
-padding-left: 55pt;
-text-indent: 0pt;
-line-height: 100%
-text-align: left;
+    padding-left: 55pt;
+    text-indent: 0pt;
+    line-height: 100%;
+    text-align: left;
+}
+
+/* Performance Stats Styling */
+.performance-stats {
+    margin-top: 15px;
+    padding: 10px;
+    border: 1px solid #ddd;
+    border-radius: 5px;
+    background-color: #f9f9f9;
+    width: 100%;
+    box-sizing: border-box;
+}
+
+.performance-stats h3 {
+    margin: 0 0 10px 0;
+    font-size: 14px;
+    color: #333;
+    text-align: center;
+}
+
+.stat-item {
+    display: flex;
+    justify-content: space-between;
+    margin: 5px 0;
+    font-size: 12px;
+}
+
+.stat-label {
+    font-weight: bold;
+    color: #666;
+}
+
+.stat-value {
+    color: #2196F3;
+    font-weight: bold;
+}
+
+.refresh-btn, .log-btn {
+    width: 100%;
+    padding: 5px;
+    margin: 5px 0;
+    border: none;
+    border-radius: 3px;
+    cursor: pointer;
+    font-size: 11px;
+}
+
+.refresh-btn {
+    background-color: #4CAF50;
+    color: white;
+}
+
+.log-btn {
+    background-color: #ff9800;
+    color: white;
+}
+
+.refresh-btn:hover {
+    background-color: #45a049;
+}
+
+.log-btn:hover {
+    background-color: #e68900;
 }
 
 

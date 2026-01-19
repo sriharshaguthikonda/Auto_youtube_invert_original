@@ -29,6 +29,27 @@
 <input id="thresholdBrightnessSlider" max="750" min="10" step="10" type="range" value="470"/>
 <div class="thresholdBrightnessSlider-slider-value">470</div>
 </div>
+<div class="performance-stats">
+<h3>Preprocessing Performance</h3>
+<div class="stat-item">
+<span class="stat-label">Buffer Fill:</span>
+<span class="stat-value" id="bufferFillRate">0%</span>
+</div>
+<div class="stat-item">
+<span class="stat-label">Hit Rate:</span>
+<span class="stat-value" id="hitRate">0%</span>
+</div>
+<div class="stat-item">
+<span class="stat-label">Frames Processed:</span>
+<span class="stat-value" id="framesProcessed">0</span>
+</div>
+<div class="stat-item">
+<span class="stat-label">Avg Processing:</span>
+<span class="stat-value" id="avgProcessing">0ms</span>
+</div>
+<button id="refreshStats" class="refresh-btn">Refresh Stats</button>
+<button id="logStats" class="log-btn">Log to Console</button>
+</div>
 </div>
 <script src="popup.js"></script>
 </body>
