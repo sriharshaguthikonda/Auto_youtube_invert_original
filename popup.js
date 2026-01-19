@@ -150,15 +150,15 @@ document.addEventListener('DOMContentLoaded', function () {
         if (response && response.performanceStats) {
           updateConnectionStatus(true, 'Connected');
           const stats = response.performanceStats;
-          const hitRate = stats.bufferHits / (stats.bufferHits + stats.bufferMisses) * 100 || 0;
+          const hitRate = (stats.bufferHits / (stats.bufferHits + stats.bufferMisses) * 100) || 0;
           
-          bufferFillRateEl.textContent = `${response.bufferFillRate.toFixed(1)}%`;
+          bufferFillRateEl.textContent = `${(response.bufferFillRate || 0).toFixed(1)}%`;
           hitRateEl.textContent = `${hitRate.toFixed(1)}%`;
           framesBufferedEl.textContent = stats.bufferStats?.framesBuffered || 0;
           gpuStatusEl.textContent = stats.gpuStats?.gpuEnabled ? 'Active' : 'CPU Only';
           gpuFramesEl.textContent = stats.gpuStats?.gpuFrameCount || 0;
           gpuTimeEl.textContent = `${(stats.gpuStats?.gpuProcessingTime || 0).toFixed(2)}ms`;
-          avgProcessingEl.textContent = `${stats.averageProcessingTime.toFixed(2)}ms`;
+          avgProcessingEl.textContent = `${(stats.averageProcessingTime || 0).toFixed(2)}ms`;
         } else {
           updateConnectionStatus(false, 'No response');
         }
