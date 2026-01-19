@@ -216,12 +216,13 @@ function startPreprocessingSystem() {
 // Legacy function for compatibility
 async function invertBackgroundLoop() {
   while (true) {
-      await sleep(loopInterval);
+    invertVideoBackground();
+    await sleep(loopInterval);
   }
 }
 
-// Start the new preprocessing system instead of the old loop
-startPreprocessingSystem();
+// Start the working system - use the simple approach that works
+invertBackgroundLoop();
 
 
 
@@ -253,38 +254,14 @@ function initializeVideo() {
     if (video) {
       console.log('Video element found');
       
-      // Initialize preprocessing system when video is found
-      if (!preprocessingCanvas) {
-        initializePreprocessing();
-        if (!animationFrameId) {
-          optimizedInversionLoop();
-        }
-        if (!preprocessingInterval) {
-          preprocessingInterval = setInterval(preprocessFrames, 2000);
-        }
-      }
-      
       video.addEventListener('loadeddata', function() {
         console.log('Video loaded successfully');
-        // Reinitialize preprocessing with correct video dimensions
-        initializePreprocessing();
       });
       video.addEventListener('play', function() {
         console.log('Video started playing');
-        // Start preprocessing when video plays
-        if (!animationFrameId) {
-          optimizedInversionLoop();
-        }
       });
       video.addEventListener('pause', function() {
         console.log('Video paused');
-        // Clear buffer when paused to save memory
-        frameBuffer = new Array(Math.ceil(bufferFrameCount)).fill(null);
-      });
-      video.addEventListener('seeked', function() {
-        console.log('Video seeked');
-        // Clear buffer when seeking to ensure accuracy
-        frameBuffer = new Array(Math.ceil(bufferFrameCount)).fill(null);
       });
     } else {
       console.log('Video element not found, will retry...');
@@ -300,48 +277,37 @@ function invertVideoBackground() {
     return;
   }
 
-  // Legacy function - now just forwards to preprocessing system
-  if (!preprocessingCanvas) {
-    initializePreprocessing();
-  }
-
   if (video.videoWidth > 200 && !video.paused && isVideoInverted === true) {
-    // Use preprocessing system if available, fallback to direct processing
-    if (frameBuffer.length > 0) {
-      applyInversionFromBuffer();
-    } else {
-      // Fallback to original method
-      const canvas = document.createElement('canvas');
-      canvas.width = video.videoWidth;
-      canvas.height = video.videoHeight;
-      const ctx = canvas.getContext('2d', { willReadFrequently: true });
-      ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-      const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-      const data = imageData.data;
-      let r = 0;
-      let g = 0;
-      let b = 0;
-    
-      const pixels = data.length / 4;
-      const sampledPixelIndices = new Set();
-      while (sampledPixelIndices.size < pixelsToSample) {
-          sampledPixelIndices.add(Math.floor(Math.random() * pixels));
-      }
-      for (const index of sampledPixelIndices) {
-          const pixelIndex = index * 4;
-          r += data[pixelIndex];
-          g += data[pixelIndex + 1];
-          b += data[pixelIndex + 2];
-      }
-      r = Math.round(r / pixelsToSample);
-      g = Math.round(g / pixelsToSample);
-      b = Math.round(b / pixelsToSample);
-
-     
-      const brightness = Math.round((r + g + b));
-      video.style.filter = `invert(${brightness > thresholdBrightness ? '100%' : '0%'})`;
-      loopInterval = calculateloopInterval(brightness);
+    // Use the working original method
+    const canvas = document.createElement('canvas');
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+    const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    const data = imageData.data;
+    let r = 0;
+    let g = 0;
+    let b = 0;
+  
+    const pixels = data.length / 4;
+    const sampledPixelIndices = new Set();
+    while (sampledPixelIndices.size < pixelsToSample) {
+        sampledPixelIndices.add(Math.floor(Math.random() * pixels));
     }
+    for (const index of sampledPixelIndices) {
+        const pixelIndex = index * 4;
+        r += data[pixelIndex];
+        g += data[pixelIndex + 1];
+        b += data[pixelIndex + 2];
+    }
+    r = Math.round(r / pixelsToSample);
+    g = Math.round(g / pixelsToSample);
+    b = Math.round(b / pixelsToSample);
+
+    const brightness = Math.round((r + g + b));
+    video.style.filter = `invert(${brightness > thresholdBrightness ? '100%' : '0%'})`;
+    loopInterval = calculateloopInterval(brightness);
   }
 
   else if (isVideoInverted === false && video.style.filter == 'invert(100%)') {
