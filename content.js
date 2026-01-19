@@ -102,10 +102,10 @@ function initializeGPU() {
         float totalBrightness = 0.0;
         float sampleStep = 1.0 / u_sampleCount;
         
-        // Sample pixels in a grid pattern without loop index comparisons
+        // Sample pixels in a grid pattern
         float samples = u_sampleCount * u_sampleCount;
-        for(float i = 0.0; i < u_sampleCount; i++) {
-          for(float j = 0.0; j < u_sampleCount; j++) {
+        for(float i = 0.0; i < u_sampleCount; i += 1.0) {
+          for(float j = 0.0; j < u_sampleCount; j += 1.0) {
             vec2 coord = vec2(i / u_sampleCount, j / u_sampleCount);
             vec4 color = texture2D(u_image, coord);
             float brightness = dot(color.rgb, vec3(0.299, 0.587, 0.114));
