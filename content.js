@@ -12,7 +12,7 @@ let pixelsToSample = 500;
 let loopInterval = 500;
 let thresholdBrightness = 450;
 
-// Adaptive sampling variables
+// Adaptive preprocessing variables
 let coarseSamplingInterval = 500; // Start with 500ms for coarse sampling
 let fineSamplingInterval = 50; // 50ms for fine sampling when detecting changes
 let isFineSampling = false;
@@ -23,9 +23,134 @@ let fineSamplingStartTime = 0;
 let lastInversionTime = 0;
 let inversionCooldown = 1000; // Wait 1 second between inversions to avoid flickering
 
+// Future frame preprocessing variables
+let preprocessingCanvas = null;
+let preprocessingCtx = null;
+let preprocessingInterval = null;
+let bufferDuration = 5000; // 5 seconds buffer
+let frameRate = 30; // Assumed frame rate
+let futureFrameBuffer = []; // Stores preprocessed future frames
+let currentVideoTime = 0;
+
 
 function sleep(ms) {
   return new Promise(resolve => setTimeout(resolve, ms));
+}
+
+function initializePreprocessing() {
+  if (!video) return;
+  
+  // Create preprocessing canvas with willReadFrequently optimization
+  preprocessingCanvas = document.createElement('canvas');
+  preprocessingCanvas.width = video.videoWidth;
+  preprocessingCanvas.height = video.videoHeight;
+  preprocessingCtx = preprocessingCanvas.getContext('2d', { willReadFrequently: true });
+  
+  // Initialize future frame buffer
+  const bufferFrameCount = Math.ceil((bufferDuration / 1000) * frameRate);
+  futureFrameBuffer = new Array(bufferFrameCount).fill(null);
+  
+  console.log('Future frame preprocessing system initialized');
+}
+
+function preprocessFutureFrames() {
+  if (!video || !preprocessingCanvas || video.paused || video.ended) return;
+  
+  const currentTime = video.currentTime;
+  const targetTime = currentTime + (bufferDuration / 1000);
+  
+  // Determine sampling mode based on recent changes
+  const samplingInterval = isFineSampling ? fineSamplingInterval : coarseSamplingInterval;
+  const timeStep = samplingInterval / 1000; // Convert to seconds
+  
+  // Preprocess frames up to 5 seconds ahead
+  for (let futureTime = currentTime + timeStep; futureTime <= targetTime; futureTime += timeStep) {
+    const bufferIndex = Math.floor((futureTime - currentTime) / timeStep);
+    
+    if (bufferIndex >= 0 && bufferIndex < futureFrameBuffer.length) {
+      const existingFrame = futureFrameBuffer[bufferIndex];
+      
+      // Only process if frame doesn't exist or is outdated
+      if (!existingFrame || Math.abs(existingFrame.timestamp - futureTime) > 0.1) {
+        // Temporarily seek to future time for preprocessing
+        const originalTime = video.currentTime;
+        video.currentTime = futureTime;
+        
+        // Wait for seek to complete
+        setTimeout(() => {
+          if (video.readyState >= 2) { // HAVE_CURRENT_DATA
+            const brightness = calculateFrameBrightness(video, preprocessingCtx, preprocessingCanvas);
+            const shouldInvert = brightness > thresholdBrightness;
+            
+            futureFrameBuffer[bufferIndex] = {
+              timestamp: futureTime,
+              brightness: brightness,
+              shouldInvert: shouldInvert,
+              processedAt: Date.now(),
+              samplingMode: isFineSampling ? 'fine' : 'coarse'
+            };
+            
+            console.log(`Preprocessed frame at ${futureTime.toFixed(2)}s: brightness=${brightness}, invert=${shouldInvert}`);
+          }
+          
+          // Restore original time
+          video.currentTime = originalTime;
+        }, 50);
+        break; // Process one frame per interval to avoid blocking
+      }
+    }
+  }
+}
+
+function applyInversionFromFutureBuffer() {
+  if (!video || futureFrameBuffer.length === 0) return;
+  
+  const currentTime = video.currentTime;
+  const samplingInterval = isFineSampling ? fineSamplingInterval : coarseSamplingInterval;
+  const timeStep = samplingInterval / 1000;
+  
+  // Find the preprocessed frame closest to current time
+  let closestFrame = null;
+  let closestIndex = -1;
+  
+  for (let i = 0; i < futureFrameBuffer.length; i++) {
+    const frame = futureFrameBuffer[i];
+    if (frame && Math.abs(frame.timestamp - currentTime) < timeStep) {
+      if (!closestFrame || Math.abs(frame.timestamp - currentTime) < Math.abs(closestFrame.timestamp - currentTime)) {
+        closestFrame = frame;
+        closestIndex = i;
+      }
+    }
+  }
+  
+  if (closestFrame) {
+    const now = Date.now();
+    
+    // Check if this frame is still valid (not too old)
+    const age = now - closestFrame.processedAt;
+    if (age < 10000) { // Valid for 10 seconds
+      
+      // Check if enough time has passed since last inversion
+      if ((now - lastInversionTime) > inversionCooldown) {
+        // Apply inversion at the exact preprocessed moment
+        video.style.filter = `invert(${closestFrame.shouldInvert ? '100%' : '0%'})`;
+        lastInversionTime = now;
+        
+        console.log(`Applied preprocessed inversion at ${currentTime.toFixed(2)}s (target was ${closestFrame.timestamp.toFixed(2)}s), brightness: ${closestFrame.brightness}`);
+        
+        // Update brightness tracking
+        const brightnessChange = Math.abs(closestFrame.brightness - lastBrightness);
+        lastBrightness = closestFrame.brightness;
+        
+        // Trigger fine sampling if significant change detected
+        if (brightnessChange > brightnessChangeThreshold && !isFineSampling) {
+          isFineSampling = true;
+          fineSamplingStartTime = now;
+          console.log('Significant change detected in future frame, entering fine sampling mode');
+        }
+      }
+    }
+  }
 }
 
 function calculateFrameBrightness(video, ctx, canvas) {
@@ -53,77 +178,33 @@ function calculateFrameBrightness(video, ctx, canvas) {
   return Math.round(r + g + b);
 }
 
-function adaptiveInversionLoop() {
+function adaptivePreprocessingLoop() {
   if (!video || video.paused || video.ended) {
-    setTimeout(adaptiveInversionLoop, coarseSamplingInterval);
+    setTimeout(adaptivePreprocessingLoop, coarseSamplingInterval);
     return;
   }
 
-  // Create canvas for frame analysis
-  const canvas = document.createElement('canvas');
-  canvas.width = video.videoWidth;
-  canvas.height = video.videoHeight;
-  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  // Initialize preprocessing if not done
+  if (!preprocessingCanvas) {
+    initializePreprocessing();
+  }
 
-  const currentBrightness = calculateFrameBrightness(video, ctx, canvas);
-  const brightnessChange = Math.abs(currentBrightness - lastBrightness);
-  
-  // Check if we should be in fine sampling mode
+  // Check if we should exit fine sampling mode
   const now = Date.now();
   if (isFineSampling && (now - fineSamplingStartTime) > fineSamplingDuration) {
-    // Exit fine sampling mode
     isFineSampling = false;
-    console.log('Exiting fine sampling mode');
+    console.log('Exiting fine sampling mode, returning to coarse preprocessing');
   }
+
+  // Apply inversion from preprocessed future frames
+  applyInversionFromFutureBuffer();
   
-  // Detect significant brightness change
-  if (brightnessChange > brightnessChangeThreshold) {
-    if (!isFineSampling) {
-      // Enter fine sampling mode
-      isFineSampling = true;
-      fineSamplingStartTime = now;
-      console.log('Significant brightness change detected, entering fine sampling mode');
-    }
-    
-    // In fine sampling mode, check for exact inversion point
-    const shouldInvert = currentBrightness > thresholdBrightness;
-    const currentTime = video.currentTime;
-    
-    // Check if enough time has passed since last inversion
-    if ((now - lastInversionTime) > inversionCooldown) {
-      // Apply inversion at the exact moment
-      video.style.filter = `invert(${shouldInvert ? '100%' : '0%'})`;
-      lastInversionTime = now;
-      
-      console.log(`Inversion applied at ${currentTime.toFixed(2)}s, brightness: ${currentBrightness}, should invert: ${shouldInvert}`);
-      
-      // Update loop interval based on change magnitude
-      if (brightnessChange > 100) {
-        loopInterval = Math.max(100, coarseSamplingInterval - 200); // Speed up for large changes
-      } else {
-        loopInterval = coarseSamplingInterval; // Normal speed
-      }
-    }
-  } else if (!isFineSampling) {
-    // Coarse sampling mode - just update normally
-    const shouldInvert = currentBrightness > thresholdBrightness;
-    video.style.filter = `invert(${shouldInvert ? '100%' : '0%'})`;
-    
-    // Gradually increase interval if no changes detected
-    loopInterval = Math.min(1000, loopInterval + 50);
-  }
+  // Continue preprocessing future frames in background
+  preprocessFutureFrames();
   
-  lastBrightness = currentBrightness;
-  
-  // Store in past colors for adaptive behavior
-  pastColors.push(currentBrightness);
-  if (pastColors.length > maxPastColors) {
-    pastColors.shift();
-  }
-  
-  // Schedule next sample with appropriate interval
-  const nextInterval = isFineSampling ? fineSamplingInterval : loopInterval;
-  setTimeout(adaptiveInversionLoop, nextInterval);
+  // Schedule next cycle with appropriate interval
+  const nextInterval = isFineSampling ? fineSamplingInterval : coarseSamplingInterval;
+  setTimeout(adaptivePreprocessingLoop, nextInterval);
 }
 
 // Legacy function for compatibility
@@ -134,8 +215,8 @@ async function invertBackgroundLoop() {
   }
 }
 
-// Start the adaptive sampling system
-adaptiveInversionLoop();
+// Start the adaptive preprocessing system
+adaptivePreprocessingLoop();
 
 
 
@@ -356,28 +437,37 @@ chrome.runtime.onMessage.addListener(function (message, sender, sendResponse) {
   }
 
   if (message.getPerformanceStats !== undefined) {
-    // Return adaptive sampling statistics
+    // Return adaptive preprocessing statistics
+    const bufferFillRate = futureFrameBuffer.filter(f => f !== null).length / futureFrameBuffer.length * 100;
+    
     sendResponse({
       isFineSampling: isFineSampling,
-      currentInterval: isFineSampling ? fineSamplingInterval : loopInterval,
+      currentInterval: isFineSampling ? fineSamplingInterval : coarseSamplingInterval,
       lastBrightness: lastBrightness,
       brightnessChangeThreshold: brightnessChangeThreshold,
       lastInversionTime: lastInversionTime,
       systemActive: video !== null,
-      pastColorsCount: pastColors.length
+      pastColorsCount: pastColors.length,
+      bufferFillRate: bufferFillRate,
+      bufferFrameCount: futureFrameBuffer.length,
+      preprocessingActive: preprocessingCanvas !== null
     });
   }
 
   if (message.logPerformanceStats !== undefined) {
-    console.log('=== Adaptive Sampling Stats ===');
+    const bufferFillRate = futureFrameBuffer.filter(f => f !== null).length / futureFrameBuffer.length * 100;
+    console.log('=== Adaptive Preprocessing Stats ===');
     console.log('Fine Sampling Mode:', isFineSampling);
-    console.log('Current Interval:', isFineSampling ? fineSamplingInterval : loopInterval + 'ms');
+    console.log('Current Interval:', (isFineSampling ? fineSamplingInterval : coarseSamplingInterval) + 'ms');
     console.log('Last Brightness:', lastBrightness);
     console.log('Brightness Change Threshold:', brightnessChangeThreshold);
     console.log('Last Inversion Time:', new Date(lastInversionTime).toLocaleTimeString());
     console.log('System Active:', video !== null);
     console.log('Past Colors Count:', pastColors.length);
-    console.log('===============================');
+    console.log('Buffer Fill Rate:', bufferFillRate.toFixed(1) + '%');
+    console.log('Buffer Frame Count:', futureFrameBuffer.length);
+    console.log('Preprocessing Active:', preprocessingCanvas !== null);
+    console.log('=====================================');
   }
 
   return true; // Keep message channel open for async response

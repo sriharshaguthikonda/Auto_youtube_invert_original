@@ -11,6 +11,7 @@ document.addEventListener('DOMContentLoaded', function () {
   const logStatsBtn = document.getElementById('logStats');
   const samplingModeEl = document.getElementById('samplingMode');
   const currentIntervalEl = document.getElementById('currentInterval');
+  const bufferFillRateEl = document.getElementById('bufferFillRate');
   const lastBrightnessEl = document.getElementById('lastBrightness');
   const changeThresholdEl = document.getElementById('changeThreshold');
   const lastInversionEl = document.getElementById('lastInversion');
@@ -137,6 +138,7 @@ document.addEventListener('DOMContentLoaded', function () {
           // Reset stats to show no connection
           samplingModeEl.textContent = 'N/A';
           currentIntervalEl.textContent = 'N/A';
+          bufferFillRateEl.textContent = 'N/A';
           lastBrightnessEl.textContent = 'N/A';
           changeThresholdEl.textContent = 'N/A';
           lastInversionEl.textContent = 'N/A';
@@ -148,6 +150,7 @@ document.addEventListener('DOMContentLoaded', function () {
           
           samplingModeEl.textContent = response.isFineSampling ? 'Fine' : 'Coarse';
           currentIntervalEl.textContent = response.currentInterval + 'ms';
+          bufferFillRateEl.textContent = response.bufferFillRate.toFixed(1) + '%';
           lastBrightnessEl.textContent = response.lastBrightness;
           changeThresholdEl.textContent = response.brightnessChangeThreshold;
           
