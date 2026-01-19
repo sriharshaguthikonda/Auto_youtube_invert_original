@@ -9,10 +9,11 @@ document.addEventListener('DOMContentLoaded', function () {
   // Performance stats elements
   const refreshStatsBtn = document.getElementById('refreshStats');
   const logStatsBtn = document.getElementById('logStats');
-  const bufferFillRateEl = document.getElementById('bufferFillRate');
-  const hitRateEl = document.getElementById('hitRate');
-  const framesProcessedEl = document.getElementById('framesProcessed');
-  const avgProcessingEl = document.getElementById('avgProcessing');
+  const samplingModeEl = document.getElementById('samplingMode');
+  const currentIntervalEl = document.getElementById('currentInterval');
+  const lastBrightnessEl = document.getElementById('lastBrightness');
+  const changeThresholdEl = document.getElementById('changeThreshold');
+  const lastInversionEl = document.getElementById('lastInversion');
   
   // Connection status elements
   const statusIndicator = document.getElementById('statusIndicator');
@@ -134,22 +135,32 @@ document.addEventListener('DOMContentLoaded', function () {
           console.log('Could not connect to content script:', chrome.runtime.lastError.message);
           updateConnectionStatus(false, 'No video detected');
           // Reset stats to show no connection
-          bufferFillRateEl.textContent = 'N/A';
-          hitRateEl.textContent = 'N/A';
-          framesProcessedEl.textContent = 'N/A';
-          avgProcessingEl.textContent = 'N/A';
+          samplingModeEl.textContent = 'N/A';
+          currentIntervalEl.textContent = 'N/A';
+          lastBrightnessEl.textContent = 'N/A';
+          changeThresholdEl.textContent = 'N/A';
+          lastInversionEl.textContent = 'N/A';
           return;
         }
         
-        if (response && response.performanceStats) {
+        if (response && response.systemActive !== undefined) {
           updateConnectionStatus(true, 'Connected');
-          const stats = response.performanceStats;
-          const hitRate = stats.bufferHits / (stats.bufferHits + stats.bufferMisses) * 100 || 0;
           
-          bufferFillRateEl.textContent = `${response.bufferFillRate.toFixed(1)}%`;
-          hitRateEl.textContent = `${hitRate.toFixed(1)}%`;
-          framesProcessedEl.textContent = stats.framesProcessed;
-          avgProcessingEl.textContent = `${stats.averageProcessingTime.toFixed(2)}ms`;
+          samplingModeEl.textContent = response.isFineSampling ? 'Fine' : 'Coarse';
+          currentIntervalEl.textContent = response.currentInterval + 'ms';
+          lastBrightnessEl.textContent = response.lastBrightness;
+          changeThresholdEl.textContent = response.brightnessChangeThreshold;
+          
+          if (response.lastInversionTime > 0) {
+            const timeSince = Date.now() - response.lastInversionTime;
+            if (timeSince < 60000) {
+              lastInversionEl.textContent = Math.floor(timeSince / 1000) + 's ago';
+            } else {
+              lastInversionEl.textContent = new Date(response.lastInversionTime).toLocaleTimeString();
+            }
+          } else {
+            lastInversionEl.textContent = 'Never';
+          }
         } else {
           updateConnectionStatus(false, 'No response');
         }
