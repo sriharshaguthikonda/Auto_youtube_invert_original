@@ -12,9 +12,91 @@ let pixelsToSample = 500;
 let loopInterval = 500;
 let thresholdBrightness = 450;
 
+// Preprocessing system variables
+let preprocessedInversionState = null;
+let preprocessingBuffer = [];
+let maxPreprocessingBuffer = 5;
+let preprocessingInterval = 200; // Check every 200ms for preprocessing
+let predictionWindowMs = 1500; // Predict 1.5 seconds ahead
+
 
 function sleep(ms) {
   return new Promise(resolve => setTimeout(resolve, ms));
+}
+
+// Preprocessing functions
+function analyzeBrightnessTrend() {
+  if (pastColors.length < 3) return null;
+  
+  const recent = pastColors.slice(-3);
+  const trend = recent[2] - recent[0];
+  const avgChange = trend / 2;
+  
+  // Predict brightness in predictionWindowMs based on current trend
+  const predictedBrightness = recent[2] + (avgChange * (predictionWindowMs / loopInterval));
+  
+  return {
+    current: recent[2],
+    predicted: Math.max(0, Math.min(765, predictedBrightness)), // Clamp to valid range
+    trend: avgChange,
+    confidence: Math.min(1, Math.abs(avgChange) / 50) // Confidence based on change magnitude
+  };
+}
+
+function updatePreprocessingBuffer() {
+  const analysis = analyzeBrightnessTrend();
+  if (!analysis) return;
+  
+  const shouldInvert = analysis.predicted > thresholdBrightness;
+  const timestamp = Date.now() + predictionWindowMs;
+  
+  // Add to preprocessing buffer
+  preprocessingBuffer.push({
+    shouldInvert: shouldInvert,
+    timestamp: timestamp,
+    confidence: analysis.confidence,
+    currentBrightness: analysis.current,
+    predictedBrightness: analysis.predicted
+  });
+  
+  // Keep buffer size manageable
+  if (preprocessingBuffer.length > maxPreprocessingBuffer) {
+    preprocessingBuffer.shift();
+  }
+  
+  // Set preprocessed state if confidence is high
+  if (analysis.confidence > 0.3) {
+    preprocessedInversionState = shouldInvert;
+  }
+}
+
+function applyPreprocessedInversion() {
+  if (!video || preprocessedInversionState === null) return;
+  
+  const now = Date.now();
+  const upcomingChanges = preprocessingBuffer.filter(change => 
+    Math.abs(change.timestamp - now) < 100 && change.confidence > 0.3
+  );
+  
+  if (upcomingChanges.length > 0) {
+    const nextChange = upcomingChanges[0];
+    video.style.filter = `invert(${nextChange.shouldInvert ? '100%' : '0%'})`;
+    
+    console.log(`Applied preprocessed inversion: ${nextChange.shouldInvert ? '100%' : '0%'} (confidence: ${nextChange.confidence.toFixed(2)})`);
+    
+    // Remove applied changes from buffer
+    preprocessingBuffer = preprocessingBuffer.filter(change => 
+      Math.abs(change.timestamp - now) >= 100
+    );
+  }
+}
+
+async function preprocessingLoop() {
+  while (true) {
+    updatePreprocessingBuffer();
+    applyPreprocessedInversion();
+    await sleep(preprocessingInterval);
+  }
 }
 
 async function invertBackgroundLoop() {
@@ -25,8 +107,9 @@ async function invertBackgroundLoop() {
   }
 }
 
-// Call invertBackgroundLoop() to start the loop
+// Call both loops to start the system
 invertBackgroundLoop();
+preprocessingLoop();
 
 
 
@@ -108,19 +191,20 @@ function invertVideoBackground() {
     g = Math.round(g / pixelsToSample);
     b = Math.round(b / pixelsToSample);
 
- 
     const brightness = Math.round((r + g + b));
 
-           // Log newAverageColor and adjusted loopInterval
-      //console.log('New Average Color:', brightness);
-      //console.log('pixelsToSample:', pixelsToSample);
-      //console.log('Adjusted Loop Interval:', loopInterval);
-      //console.log('thresholdBrightness:', thresholdBrightness);
-
-    video.style.filter = `invert(${brightness > thresholdBrightness ? '100%' : '0%'})`;
+    // Only apply inversion if preprocessing hasn't already handled it
+    const now = Date.now();
+    const upcomingPreprocessedChanges = preprocessingBuffer.filter(change => 
+      Math.abs(change.timestamp - now) < 200 && change.confidence > 0.3
+    );
     
-    loopInterval = calculateloopInterval(brightness)
-         // Set a timeout to call invertVideoBackground() again after the specified loopInterval
+    if (upcomingPreprocessedChanges.length === 0) {
+      // No preprocessed change imminent, use current frame logic
+      video.style.filter = `invert(${brightness > thresholdBrightness ? '100%' : '0%'})`;
+    }
+    
+    loopInterval = calculateloopInterval(brightness);
   }
 
   else if (isVideoInverted === false && video.style.filter == 'invert(100%)') {
@@ -128,8 +212,6 @@ function invertVideoBackground() {
     video = document.getElementsByTagName('video')[0];
     video.style.filter = 'invert(0%)'; // or 'invert(0%)'
   }
-
-
 }
 
 
