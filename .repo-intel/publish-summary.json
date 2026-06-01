@@ -1,0 +1,25 @@
+﻿{
+    "schemaVersion":  "repo-map-artifact-branch/v1",
+    "repo":  "sriharshaguthikonda/Auto_youtube_invert_original",
+    "generatedAt":  "2026-06-01T06:03:44.8075823Z",
+    "source":  "Repo_maps GitHub footprint publish runner",
+    "publishBranch":  "repo-intel-artifacts",
+    "mapCount":  2,
+    "totalBytes":  97049,
+    "maps":  [
+                 {
+                     "name":  "feature/preprocessing-inversion-timing",
+                     "ref":  "refs/remotes/origin/feature/preprocessing-inversion-timing",
+                     "commit":  "4e4fe36aac0fd3e183a07b76e8e3799fc73fd938",
+                     "path":  ".repo-intel/branches/remote-origin/feature-preprocessing-inversion-timing__4e4fe36aac0f/repo-map-full.json",
+                     "bytes":  50823
+                 },
+                 {
+                     "name":  "main",
+                     "ref":  "refs/remotes/origin/main",
+                     "commit":  "62ae36d003f437097a0901d981662c5f4f80b8b8",
+                     "path":  ".repo-intel/branches/remote-origin/main__62ae36d003f4/repo-map-full.json",
+                     "bytes":  39308
+                 }
+             ]
+}
